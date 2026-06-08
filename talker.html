@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Крипто-Хелпер Web PRO</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121212;
+            color: #e0e0e0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            background-color: #1e1e1e;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            width: 100%;
+            max-width: 500px;
+        }
+        h2 { text-align: center; color: #4caf50; margin-top: 0; }
+        label { display: block; margin: 15px 0 5px; font-weight: bold; }
+        input, textarea, select {
+            width: 100%;
+            padding: 10px;
+            background-color: #2d2d2d;
+            border: 1px solid #444;
+            border-radius: 6px;
+            color: #fff;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        textarea { resize: vertical; height: 80px; }
+        .buttons { display: flex; gap: 10px; margin-top: 15px; }
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-encrypt { background-color: #4caf50; color: #fff; }
+        .btn-encrypt:hover { background-color: #45a049; }
+        .btn-decrypt { background-color: #2196f3; color: #fff; }
+        .btn-decrypt:hover { background-color: #1e87e5; }
+        .btn-add { background-color: #ff9800; color: #fff; margin-top: 5px; height: 41px;}
+        .btn-add:hover { background-color: #e68a00; }
+        .friend-zone {
+            background: #252525;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border: 1px dashed #444;
+        }
+        .flex-row { display: flex; gap: 10px; align-items: flex-end; }
+        .my-key-box {
+            background: #2e3d30;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #4caf50;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>=== КРИПТО-ХЕЛПЕР ===</h2>
+    
+    <div class="my-key-box">
+        Ваш личный ключ: <span id="my-key-display">------</span>
+    </div>
+    
+    <label for="key-selector">Чей ключ использовать?</label>
+    <select id="key-selector" onchange="onKeySelectChange()">
+        <option value="my">Мой собственный ключ</option>
+        </select>
+
+    <label for="key">8-значный ключ (цифры):</label>
+    <input type="text" id="key" placeholder="Выбран ваш ключ" maxlength="8">
+
+    <label for="input">Текст (исходный или зашифрованный):</label>
+    <textarea id="input" placeholder="Введите текст сюда..."></textarea>
+
+    <div class="buttons">
+        <button class="btn-encrypt" onclick="process(true)">Зашифровать</button>
+        <button class="btn-decrypt" onclick="process(false)">Расшифровать</button>
+    </div>
+
+    <label for="output">Результат:</label>
+    <textarea id="output" readonly placeholder="Здесь появится результат..."></textarea>
+
+    <div class="friend-zone">
+        <h4 style="margin: 0 0 10px 0; color: #ff9800;">Добавить друга в записную книжку:</h4>
+        <div class="flex-row">
+            <div style="flex: 2;">
+                <input type="text" id="friend-name" placeholder="Имя друга" style="font-size: 14px;">
+            </div>
+            <div style="flex: 2;">
+                <input type="text" id="friend-key" placeholder="8 цифр ключа" maxlength="8" style="font-size: 14px;">
+            </div>
+            <div style="flex: 1;">
+                <button class="btn-add" onclick="addFriend()">+</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- ЛОГИКА ХРАНЕНИЯ ДАННЫХ (LOCAL STORAGE) ---
+let myKey = localStorage.getItem('myKey');
+let friends = JSON.parse(localStorage.getItem('friends')) || [];
+
+// Если ключа нет (первый запуск в этом браузере) — генерируем его!
+if (!myKey) {
+    myKey = "";
+    for (let i = 0; i < 8; ++i) {
+        myKey += Math.floor(Math.random() * 10);
+    }
+    localStorage.setItem('myKey', myKey);
+}
+
+// Показываем наш личный ключ на экране
+document.getElementById('my-key-display').innerText = myKey;
+document.getElementById('key').value = myKey;
+
+// Функция обновления выпадающего списка друзей
+function updateFriendList() {
+    const selector = document.getElementById('key-selector');
+    // Очищаем всё, кроме первого пункта ("Мой собственный ключ")
+    selector.innerHTML = '<option value="my">Мой собственный ключ</option>';
+    
+    friends.forEach((friend, index) => {
+        const opt = document.createElement('option');
+        opt.value = index;
+        opt.innerText = `${friend.name} (${friend.key})`;
+        selector.appendChild(opt);
+    });
+}
+
+// При изменении выбора в списке подставляем нужный ключ в поле ввода
+function onKeySelectChange() {
+    const selector = document.getElementById('key-selector');
+    if (selector.value === 'my') {
+        document.getElementById('key').value = myKey;
+    } else {
+        document.getElementById('key').value = friends[selector.value].key;
+    }
+}
+
+// Функция добавления нового друга
+function addFriend() {
+    const name = document.getElementById('friend-name').value.trim();
+    const key = document.getElementById('friend-key').value.trim();
+    
+    if (!name) { alert("Введите имя друга!"); return; }
+    if (key.length !== 8 || isNaN(key)) { alert("Ключ должен состоять ровно из 8 цифр!"); return; }
+    
+    friends.push({ name: name, key: key });
+    localStorage.setItem('friends', JSON.stringify(friends)); // Сохраняем в память браузера
+    
+    // Очищаем поля ввода
+    document.getElementById('friend-name').value = '';
+    document.getElementById('friend-key').value = '';
+    
+    updateFriendList();
+    alert(`Друг ${name} успешно добавлен!`);
+}
+
+// Инициализация списка друзей при загрузке страницы
+updateFriendList();
+
+
+// --- КРИПТОГРАФИЯ (XOR + BASE64) ---
+function xorCipher(text, key) {
+    const textBytes = new TextEncoder().encode(text);
+    const keyBytes = new TextEncoder().encode(key);
+    const resultBytes = new Uint8Array(textBytes.length);
+
+    for (let i = 0; i < textBytes.length; i++) {
+        resultBytes[i] = textBytes[i] ^ keyBytes[i % keyBytes.length];
+    }
+    return resultBytes;
+}
+
+function bytesToBase64(bytes) {
+    let binString = "";
+    for (let i = 0; i < bytes.length; i++) {
+        binString += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binString);
+}
+
+function base64ToBytes(b64) {
+    const binString = atob(b64);
+    const bytes = new Uint8Array(binString.length);
+    for (let i = 0; i < binString.length; i++) {
+        bytes[i] = binString.charCodeAt(i);
+    }
+    return bytes;
+}
+
+function process(isEncrypt) {
+    const key = document.getElementById('key').value;
+    const input = document.getElementById('input').value;
+    
+    if (key.length !== 8 || isNaN(key)) {
+        alert("Ошибка: Ключ должен состоять ровно из 8 цифр!");
+        return;
+    }
+    if (!input) {
+        alert("Введите текст!");
+        return;
+    }
+
+    try {
+        if (isEncrypt) {
+            const cipherBytes = xorCipher(input, key);
+            document.getElementById('output').value = bytesToBase64(cipherBytes);
+        } else {
+            const cipherBytes = base64ToBytes(input.trim());
+            const keyBytes = new TextEncoder().encode(key);
+            const plainBytes = new Uint8Array(cipherBytes.length);
+            for (let i = 0; i < cipherBytes.length; i++) {
+                plainBytes[i] = cipherBytes[i] ^ keyBytes[i % keyBytes.length];
+            }
+            document.getElementById('output').value = new TextDecoder().decode(plainBytes);
+        }
+    } catch (e) {
+        alert("Ошибка дешифрования! Проверьте правильность ключа и зашифрованного текста.");
+    }
+}
+</script>
+
+</body>
+</html>
